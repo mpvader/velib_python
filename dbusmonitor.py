@@ -603,8 +603,8 @@ class AsyncDbusMonitor(DbusMonitor):
 	def _async_scan_callback(self, startup, errors):
 		# Do a legacy scan on services that could not be scanned with GetItems
 		for name in errors:
-			if name in self.servicesByName:
-				continue # It was scanned in the meantime
+			if self.scanned_owner(name) is not None:
+				continue # It was scanned in the meantime, or is being scanned
 
 			logging.info(f"Doing legacy scan on {name}")
 			try:
@@ -648,9 +648,11 @@ class AsyncDbusMonitor(DbusMonitor):
 		# make it a normal string instead of dbus string
 		owner = str(owner)
 
-		# Already scanned, or being scanned, see _process_name_owner_changed
+		# Already scanned, or being scanned, see _process_name_owner_changed.
+		# Report it as an error, so the legacy scan retries it if the scan in
+		# flight found no /DeviceInstance.
 		if self.scanned_owner(serviceName) == owner:
-			progress.complete(serviceName)
+			progress.error(serviceName)
 			return
 
 		self.pendingScans[serviceName] = owner
